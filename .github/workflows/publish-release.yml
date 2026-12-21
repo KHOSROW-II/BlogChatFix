@@ -1,0 +1,68 @@
+name: Publish Release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing GitHub Release tag to build and upload
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and attach client JAR
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Verify release exists
+        run: gh release view "$RELEASE_TAG" >/dev/null
+      - name: Build
+        run: ./gradlew --no-daemon clean build
+      - name: Verify packaged mod metadata
+        run: python scripts/verify_artifact.py
+      - name: Upload remapped JAR to GitHub Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          assets=()
+          while IFS= read -r -d '' jar; do
+            assets+=("$jar")
+          done < <(
+            find build/libs -maxdepth 1 -type f -name 'BlogChatFix-*.jar' \
+              ! -name '*-sources.jar' \
+              ! -name '*-dev.jar' \
+              -print0
+          )
+          if (( ${#assets[@]} == 0 )); then
+            echo "No remapped client JAR was produced." >&2
+            exit 1
+          fi
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+          echo "Uploaded ${#assets[@]} JAR asset(s) to release $RELEASE_TAG." >> "$GITHUB_STEP_SUMMARY"
