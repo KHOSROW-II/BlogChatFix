@@ -29,12 +29,13 @@ dependencies {
     testRuntimeOnly "org.junit.platform:junit-platform-launcher:${project.junit_version}"
 }
 
+def modVersion = project.version.toString()
 processResources {
-    inputs.property "version", project.version
+    inputs.property "version", modVersion
     filteringCharset "UTF-8"
 
     filesMatching("fabric.mod.json") {
-        expand "version": project.version
+        expand "version": modVersion
     }
 }
 
