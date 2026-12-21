@@ -35,7 +35,7 @@ Requirements: JDK 21 and network access to Gradle and Fabric Maven.
 ./gradlew clean build
 ```
 
-The remapped client mod JAR is written to `build/libs/`. The build also runs deterministic unit tests for the input-guard timing and validates the packaged Fabric metadata.
+The remapped client mod JAR is written to `build/libs/`. The Gradle build runs deterministic unit tests for the input-guard timing. GitHub Actions additionally validates the packaged JAR metadata and required classes.
 
 ## Automation and security
 
