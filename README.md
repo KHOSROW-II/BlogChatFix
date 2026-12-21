@@ -1,34 +1,56 @@
-# BlogChatFix 🗨️
-[![Modrinth Downloads](https://img.shields.io/modrinth/dt/blogchatfix?style=for-the-badge&logo=modrinth)](https://modrinth.com/mod/blogchatfix)
+# BlogChatFix
 
-**BlogChatFix** is a tiny Fabric client mod that fixes the annoying Linux chat bug ([MC-122477](https://bugs.mojang.com/browse/MC-122477)) where opening chat sometimes types `'t'` (or another key if rebound). It seems to happen only on Linux/GNU.
+[![CI](https://img.shields.io/github/actions/workflow/status/KHOSROW-II/BlogChatFix/ci.yml?branch=main&label=CI)](https://github.com/KHOSROW-II/BlogChatFix/actions/workflows/ci.yml)
+[![CodeQL](https://img.shields.io/github/actions/workflow/status/KHOSROW-II/BlogChatFix/codeql.yml?branch=main&label=CodeQL)](https://github.com/KHOSROW-II/BlogChatFix/actions/workflows/codeql.yml)
+[![Modrinth Downloads](https://img.shields.io/modrinth/dt/blogchatfix?logo=modrinth)](https://modrinth.com/mod/blogchatfix)
 
-## How It Works ⚙️
+BlogChatFix is a small **client-side Fabric mod** for the Linux chat-input issue tracked as [MC-122477](https://bugs.mojang.com/browse/MC-122477). It briefly guards the chat text field after the chat screen opens so a stale key event from the key used to open chat is not inserted into the message.
 
-The fix works by adding a small delay before allowing typing in chat. This prevents the first character from being accidentally typed when the chat opens.
+## Compatibility
 
-## To-Do 📝
+- Minecraft Java Edition **1.21.11**
+- Fabric Loader **0.18.1 or newer**
+- Java **21 or newer**
+- Client-side only; do not install it on a dedicated server
+- Fabric API is not required
 
-* Implement support to 1.13 <-> 1.18
-* Make Mojang fix this
+## Installation
 
-## Contributing 🤝
+1. Install Fabric Loader for Minecraft 1.21.11.
+2. Download the BlogChatFix JAR from the [GitHub Releases](https://github.com/KHOSROW-II/BlogChatFix/releases) page.
+3. Put the JAR in the client instance's `mods` directory.
+4. Launch the Fabric profile.
 
-I’m not a mod developer, so **your help is welcome!**
+The input guard is scoped to the active chat screen. It does not change Linux desktop key-repeat settings and does not suppress input in unrelated text fields. The guard window is 50 ms after the chat screen initializes.
 
-* Want to fix bugs, improve code, or add features? Fork this repo, make your changes, and open a Pull Request.
-* Any feedback or suggestions are super appreciated!
+## Build
 
-## License & Usage ⚖️
+Requirements: JDK 21 and network access to the Fabric Maven and Gradle distribution services.
 
-This mod is licensed under **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)**.
+```bash
+./gradlew build
+```
 
-You are free to:
+The remapped client mod JAR is written to `build/libs/`.
 
-* Use, modify, and redistribute this mod, including in **modpacks** and **YouTube videos**.
+## Automation and security
 
-You may **not**:
+The repository includes GitHub Actions workflows for:
 
-* Sell this mod or any derivative works for profit.
+- Linux and Windows build verification on pushes and pull requests.
+- Artifact metadata validation before build artifacts are uploaded.
+- Scheduled nightly builds.
+- CodeQL analysis for Java.
+- Gradle dependency graph submission and dependency review.
+- Publishing the remapped JAR to an existing GitHub Release.
+- Weekly Dependabot updates for Gradle and GitHub Actions.
 
-Please give credit where possible and respect the non-commercial restriction.**
+The dependency-submission workflow needs **Dependency graph** and **Dependabot alerts** enabled in the repository's Security settings.
+
+## Contributing
+
+Bug reports and pull requests are welcome. This update is based on the original project by [VitorBlog](https://github.com/VitorBlog/BlogChatFix) and retains its attribution.
+
+## License
+
+This project is distributed under **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)**. See [LICENSE.txt](LICENSE.txt). Preserve attribution and the non-commercial restriction when redistributing modified versions.
