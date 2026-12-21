@@ -17,7 +17,7 @@ BlogChatFix is a small **client-side Fabric mod** for the Linux chat-input issue
 ## Installation
 
 1. Install Fabric Loader for Minecraft 1.21.11.
-2. Download the BlogChatFix JAR from the [GitHub Releases](https://github.com/KHOSROW-II/BlogChatFix/releases) page.
+2. Download a published JAR from [GitHub Releases](https://github.com/KHOSROW-II/BlogChatFix/releases). If no release is published yet, open the latest successful [CI run](https://github.com/KHOSROW-II/BlogChatFix/actions/workflows/ci.yml) and download its remapped JAR artifact.
 3. Put the JAR in the client instance's `mods` directory.
 4. Launch the Fabric profile.
 
