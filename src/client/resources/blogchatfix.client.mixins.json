@@ -2,12 +2,15 @@
   "required": true,
   "minVersion": "0.8",
   "package": "dev.vitorpaulo.chatfix.client.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "client": [
     "ChatScreenMixin",
-    "TextFieldWidgetMixin"
+    "EditBoxMixin"
   ],
   "injectors": {
     "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
   }
 }
