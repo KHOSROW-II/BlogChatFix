@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the built BlogChatFix remapped JAR against project metadata."""
+"""Verify the built BlogChatFix client JAR against project metadata."""
 
 from __future__ import annotations
 
@@ -9,6 +9,14 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+REQUIRED_ENTRIES = {
+    "dev/vitorpaulo/chatfix/client/BlogChatFixClient.class",
+    "dev/vitorpaulo/chatfix/client/data/ChatDelayData.class",
+    "dev/vitorpaulo/chatfix/client/mixin/ChatScreenMixin.class",
+    "dev/vitorpaulo/chatfix/client/mixin/EditBoxMixin.class",
+    "blogchatfix.client.mixins.json",
+    "fabric.mod.json",
+}
 
 
 def read_gradle_properties(path: Path) -> dict[str, str]:
@@ -32,44 +40,54 @@ def main() -> int:
     expected_version = properties.get("mod_version")
     expected_minecraft = properties.get("minecraft_version")
 
-    if not expected_version or not expected_minecraft:
-        fail("mod_version or minecraft_version is missing from gradle.properties")
+    if expected_version != "2.0.0" or expected_minecraft != "26.4.1":
+        fail("gradle.properties does not target the expected BlogChatFix 2.0.0 / Minecraft 26.4.1 release")
 
     libs_dir = ROOT / "build" / "libs"
     jars = [
         path
         for path in libs_dir.glob("BlogChatFix-*.jar")
-        if not path.name.endswith(("-sources.jar", "-dev.jar"))
+        if not path.name.endswith("-sources.jar")
     ]
     if len(jars) != 1:
-        fail(f"expected exactly one remapped JAR in {libs_dir}, found {len(jars)}")
+        fail(f"expected exactly one client JAR in {libs_dir}, found {len(jars)}")
 
     jar_path = jars[0]
     try:
         with ZipFile(jar_path) as archive:
-            try:
-                metadata = json.loads(archive.read("fabric.mod.json"))
-            except KeyError:
-                fail("fabric.mod.json is missing from the JAR")
-    except (BadZipFile, OSError) as exc:
-        fail(f"cannot read {jar_path.name}: {exc}")
+            entries = set(archive.namelist())
+            missing_entries = REQUIRED_ENTRIES - entries
+            if missing_entries:
+                fail("missing JAR entries: " + ", ".join(sorted(missing_entries)))
 
-    unresolved_markers = tuple("$" + "{" + key + "}" for key in (
-        "version", "minecraft_version", "loader_version"
-    ))
+            metadata = json.loads(archive.read("fabric.mod.json"))
+            mixin_config = json.loads(archive.read("blogchatfix.client.mixins.json"))
+    except (BadZipFile, OSError, KeyError, json.JSONDecodeError) as exc:
+        fail(f"cannot validate {jar_path.name}: {exc}")
+
+    dependencies = metadata.get("depends", {})
     serialized_metadata = json.dumps(metadata)
-
     checks = {
         "mod id": metadata.get("id") == "blogchatfix",
         "version": metadata.get("version") == expected_version,
         "client-only environment": metadata.get("environment") == "client",
-        "Minecraft version": metadata.get("depends", {}).get("minecraft") == expected_minecraft,
-        "Java 21 requirement": metadata.get("depends", {}).get("java") == ">=21",
-        "client entrypoint": bool(metadata.get("entrypoints", {}).get("client")),
-        "client mixin config": "blogchatfix.client.mixins.json" in metadata.get("mixins", []),
-        "no unresolved Gradle placeholders": not any(
-            marker in serialized_metadata for marker in unresolved_markers
+        "Minecraft version range": dependencies.get("minecraft") == "~26.4.1",
+        "Fabric Loader minimum": dependencies.get("fabricloader") == ">=0.20.1",
+        "Java 25 requirement": dependencies.get("java") == ">=25",
+        "client entrypoint": metadata.get("entrypoints", {}).get("client")
+        == ["dev.vitorpaulo.chatfix.client.BlogChatFixClient"],
+        "client mixin registration": any(
+            item == {
+                "config": "blogchatfix.client.mixins.json",
+                "environment": "client",
+            }
+            for item in metadata.get("mixins", [])
+            if isinstance(item, dict)
         ),
+        "mixin compatibility": mixin_config.get("compatibilityLevel") == "JAVA_25",
+        "tracked chat mixins": mixin_config.get("client")
+        == ["ChatScreenMixin", "EditBoxMixin"],
+        "no unresolved metadata placeholders": "${" not in serialized_metadata,
     }
 
     failed = [name for name, passed in checks.items() if not passed]
@@ -79,7 +97,7 @@ def main() -> int:
     if failed:
         fail("checks did not pass: " + ", ".join(failed))
 
-    print(f"Verified {jar_path.relative_to(ROOT)}")
+    print(f"Verified client artifact: {jar_path.relative_to(ROOT)}")
     return 0
 
 
