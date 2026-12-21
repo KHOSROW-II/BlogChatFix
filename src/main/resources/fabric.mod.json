@@ -3,7 +3,16 @@
   "id": "blogchatfix",
   "version": "${version}",
   "name": "BlogChatFix",
-  "description": "Guards chat input briefly after opening the chat screen to avoid stale key events on Linux.",
+  "description": "Guards the chat input briefly after opening chat to avoid stale key events on Linux.",
+  "authors": [
+    "VitorBlog",
+    "KHOSROW-II"
+  ],
+  "contact": {
+    "sources": "https://github.com/KHOSROW-II/BlogChatFix",
+    "issues": "https://github.com/KHOSROW-II/BlogChatFix/issues"
+  },
+  "license": "CC-BY-NC-4.0",
   "environment": "client",
   "entrypoints": {
     "client": [
@@ -11,11 +20,14 @@
     ]
   },
   "mixins": [
-    "blogchatfix.client.mixins.json"
+    {
+      "config": "blogchatfix.client.mixins.json",
+      "environment": "client"
+    }
   ],
   "depends": {
-    "fabricloader": ">=0.18.1",
-    "minecraft": "${minecraft_version}",
-    "java": ">=21"
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4.1",
+    "java": ">=25"
   }
 }
