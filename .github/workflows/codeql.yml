@@ -45,8 +45,9 @@ jobs:
           languages: java-kotlin
           build-mode: manual
 
+      # CodeQL must observe javac; cached compilation leaves it with no source.
       - name: Build and run tests for CodeQL analysis
-        run: ./gradlew --no-daemon clean build
+        run: ./gradlew --no-daemon --no-build-cache --rerun-tasks clean build
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@v4
