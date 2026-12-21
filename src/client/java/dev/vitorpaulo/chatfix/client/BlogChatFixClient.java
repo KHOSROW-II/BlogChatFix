@@ -2,7 +2,9 @@ package dev.vitorpaulo.chatfix.client;
 
 import net.fabricmc.api.ClientModInitializer;
 
-public class BlogChatFixClient implements ClientModInitializer {
+public final class BlogChatFixClient implements ClientModInitializer {
     @Override
-    public void onInitializeClient() {}
+    public void onInitializeClient() {
+        // The fix is applied through client mixins.
+    }
 }
