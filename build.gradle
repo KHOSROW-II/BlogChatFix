@@ -57,9 +57,10 @@ java {
     withSourcesJar()
 }
 
+def artifactBaseName = project.archives_base_name.toString()
 jar {
     from("LICENSE.txt") {
-        rename { "${it}_${project.archives_base_name}" }
+        rename { fileName -> "${fileName}_${artifactBaseName}" }
     }
 }
 
