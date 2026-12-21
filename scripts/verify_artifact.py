@@ -13,7 +13,7 @@ REQUIRED_ENTRIES = {
     "dev/vitorpaulo/chatfix/client/BlogChatFixClient.class",
     "dev/vitorpaulo/chatfix/client/data/ChatDelayData.class",
     "dev/vitorpaulo/chatfix/client/mixin/ChatScreenMixin.class",
-    "dev/vitorpaulo/chatfix/client/mixin/EditBoxMixin.class",
+    "dev/vitorpaulo/chatfix/client/mixin/TextFieldWidgetMixin.class",
     "blogchatfix.client.mixins.json",
     "fabric.mod.json",
 }
@@ -40,8 +40,8 @@ def main() -> int:
     expected_version = properties.get("mod_version")
     expected_minecraft = properties.get("minecraft_version")
 
-    if expected_version != "2.0.0" or expected_minecraft != "26.4.1":
-        fail("gradle.properties does not target the expected BlogChatFix 2.0.0 / Minecraft 26.4.1 release")
+    if expected_version != "1.1.1" or expected_minecraft != "1.21.11":
+        fail("gradle.properties does not target the expected BlogChatFix 1.1.1 / Minecraft 1.21.11 build")
 
     libs_dir = ROOT / "build" / "libs"
     jars = [
@@ -60,6 +60,9 @@ def main() -> int:
             if missing_entries:
                 fail("missing JAR entries: " + ", ".join(sorted(missing_entries)))
 
+            if "dev/vitorpaulo/chatfix/client/mixin/EditBoxMixin.class" in entries:
+                fail("obsolete Minecraft 26.x EditBoxMixin class is still packaged")
+
             metadata = json.loads(archive.read("fabric.mod.json"))
             mixin_config = json.loads(archive.read("blogchatfix.client.mixins.json"))
     except (BadZipFile, OSError, KeyError, json.JSONDecodeError) as exc:
@@ -71,9 +74,9 @@ def main() -> int:
         "mod id": metadata.get("id") == "blogchatfix",
         "version": metadata.get("version") == expected_version,
         "client-only environment": metadata.get("environment") == "client",
-        "Minecraft version range": dependencies.get("minecraft") == "~26.4.1",
-        "Fabric Loader minimum": dependencies.get("fabricloader") == ">=0.20.1",
-        "Java 25 requirement": dependencies.get("java") == ">=25",
+        "Minecraft version": dependencies.get("minecraft") == expected_minecraft,
+        "Fabric Loader minimum": dependencies.get("fabricloader") == ">=0.19.4",
+        "Java 21 requirement": dependencies.get("java") == ">=21",
         "client entrypoint": metadata.get("entrypoints", {}).get("client")
         == ["dev.vitorpaulo.chatfix.client.BlogChatFixClient"],
         "client mixin registration": any(
@@ -84,9 +87,9 @@ def main() -> int:
             for item in metadata.get("mixins", [])
             if isinstance(item, dict)
         ),
-        "mixin compatibility": mixin_config.get("compatibilityLevel") == "JAVA_25",
+        "mixin compatibility": mixin_config.get("compatibilityLevel") == "JAVA_21",
         "tracked chat mixins": mixin_config.get("client")
-        == ["ChatScreenMixin", "EditBoxMixin"],
+        == ["ChatScreenMixin", "TextFieldWidgetMixin"],
         "no unresolved metadata placeholders": "${" not in serialized_metadata,
     }
 
@@ -102,4 +105,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main)
