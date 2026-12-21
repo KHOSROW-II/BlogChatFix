@@ -1,22 +1,21 @@
 {
   "schemaVersion": 1,
   "id": "blogchatfix",
-  "version": "1.0.0",
+  "version": "${version}",
   "name": "BlogChatFix",
-  "environment": "*",
+  "description": "Guards chat input briefly after opening the chat screen to avoid stale key events on Linux.",
+  "environment": "client",
   "entrypoints": {
     "client": [
       "dev.vitorpaulo.chatfix.client.BlogChatFixClient"
-    ],
-    "main": [
-      "dev.vitorpaulo.chatfix.BlogChatFix"
     ]
   },
   "mixins": [
-    "blogchatfix.mixins.json",
     "blogchatfix.client.mixins.json"
   ],
   "depends": {
-    "minecraft": ">=1.18"
+    "fabricloader": ">=0.18.1",
+    "minecraft": "${minecraft_version}",
+    "java": ">=21"
   }
 }
