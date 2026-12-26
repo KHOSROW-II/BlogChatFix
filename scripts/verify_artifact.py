@@ -43,8 +43,8 @@ def main() -> int:
     expected_version = properties.get("mod_version")
     expected_minecraft = properties.get("minecraft_version")
 
-    if expected_version != "1.2.0" or expected_minecraft != "1.21.11":
-        fail("gradle.properties does not target the expected BlogChatFix 1.2.0 / Minecraft 1.21.11 build")
+    if expected_version != "1.2.1" or expected_minecraft != "1.21.11":
+        fail("gradle.properties does not target the expected BlogChatFix 1.2.1 / Minecraft 1.21.11 build")
 
     libs_dir = ROOT / "build" / "libs"
     jars = [
