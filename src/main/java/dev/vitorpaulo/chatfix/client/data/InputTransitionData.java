@@ -1,7 +1,11 @@
 package dev.vitorpaulo.chatfix.client.data;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.IntPredicate;
 
 /**
  * Prevents keyboard input that began during gameplay or the previous screen
@@ -10,8 +14,8 @@ import java.util.Set;
  * <p>GLFW character callbacks do not contain the physical key code that
  * produced the character. While any non-modifier key held at the screen
  * transition remains down, character callbacks are therefore suppressed.
- * A short drain window also protects transitions immediately after a key
- * release, when its character callback may still be queued by Linux.</p>
+ * Physical key state is reconciled with GLFW so a missed release callback
+ * cannot leave the text-input guard active indefinitely.</p>
  */
 public final class InputTransitionData {
     private static final int GLFW_RELEASE = 0;
@@ -28,12 +32,12 @@ public final class InputTransitionData {
 
     private static final Set<Integer> physicallyHeldKeys = new HashSet<>();
     private static final Set<Integer> inheritedHeldKeys = new HashSet<>();
+    private static final Map<Integer, Long> lastDownEventNanos = new HashMap<>();
 
     private static boolean screenActive;
     private static boolean releaseDrainActive;
     private static long releaseDrainUntilNanos;
-    private static boolean hasRecentNonModifierKeyActivity;
-    private static long lastNonModifierKeyActivityNanos;
+    private static long mostRecentInheritedActivityNanos;
 
     private InputTransitionData() {
     }
@@ -49,29 +53,19 @@ public final class InputTransitionData {
 
         if (action == GLFW_RELEASE) {
             physicallyHeldKeys.remove(keyCode);
-            markNonModifierActivity(keyCode, nowNanos);
+            lastDownEventNanos.remove(keyCode);
 
             if (inheritedHeldKeys.remove(keyCode)
                     && screenActive
                     && inheritedHeldKeys.isEmpty()) {
-                releaseDrainUntilNanos = nowNanos + RELEASE_DRAIN_NANOS;
-                releaseDrainActive = true;
+                startReleaseDrain(nowNanos);
             }
             return;
         }
 
-        if (action == GLFW_PRESS) {
+        if (action == GLFW_PRESS || action == GLFW_REPEAT) {
             physicallyHeldKeys.add(keyCode);
-            markNonModifierActivity(keyCode, nowNanos);
-        } else if (action == GLFW_REPEAT) {
-            physicallyHeldKeys.add(keyCode);
-        }
-    }
-
-    private static void markNonModifierActivity(int keyCode, long nowNanos) {
-        if (!MODIFIER_KEYS.contains(keyCode)) {
-            hasRecentNonModifierKeyActivity = true;
-            lastNonModifierKeyActivityNanos = nowNanos;
+            lastDownEventNanos.put(keyCode, nowNanos);
         }
     }
 
@@ -87,26 +81,87 @@ public final class InputTransitionData {
     public static synchronized void onScreenOpened(long nowNanos) {
         screenActive = true;
         inheritedHeldKeys.clear();
+        mostRecentInheritedActivityNanos = nowNanos;
 
         for (int keyCode : physicallyHeldKeys) {
             if (!MODIFIER_KEYS.contains(keyCode)) {
                 inheritedHeldKeys.add(keyCode);
+                long lastEvent = lastDownEventNanos.getOrDefault(keyCode, nowNanos);
+                mostRecentInheritedActivityNanos = Math.max(
+                        mostRecentInheritedActivityNanos,
+                        lastEvent
+                );
             }
         }
 
         releaseDrainActive = false;
+    }
 
-        // Also cover a key released just before the screen transition. Its
-        // corresponding character callback may still be waiting in the
-        // Linux event queue even though the physical key is no longer down.
-        long elapsedSinceRecentKeyActivity = nowNanos - lastNonModifierKeyActivityNanos;
-        if (inheritedHeldKeys.isEmpty()
-                && hasRecentNonModifierKeyActivity
-                && elapsedSinceRecentKeyActivity >= 0L
-                && elapsedSinceRecentKeyActivity < RELEASE_DRAIN_NANOS) {
-            releaseDrainUntilNanos = nowNanos + RELEASE_DRAIN_NANOS;
-            releaseDrainActive = true;
+    /**
+     * Reconciles callback-based state with GLFW's current physical key state.
+     *
+     * <p>Some Linux input paths and compatibility mods can cause a release
+     * callback to be missed or consumed. Without reconciliation, a key can
+     * remain in inheritedHeldKeys forever and block all later typing. The
+     * caller supplies GLFW's state query from the client-only input mixin.</p>
+     */
+    public static synchronized void reconcileInheritedKeys(
+            IntPredicate isKeyPhysicallyDown,
+            long nowNanos
+    ) {
+        if (!screenActive || inheritedHeldKeys.isEmpty()) {
+            return;
         }
+
+        boolean removedAny = false;
+        Iterator<Integer> iterator = inheritedHeldKeys.iterator();
+        while (iterator.hasNext()) {
+            int keyCode = iterator.next();
+            boolean physicallyDown;
+
+            try {
+                physicallyDown = isKeyPhysicallyDown.test(keyCode);
+            } catch (RuntimeException | LinkageError exception) {
+                // Fail open if GLFW cannot query this key: a stale guard must
+                // never make text input unavailable indefinitely.
+                physicallyDown = false;
+            }
+
+            if (!physicallyDown) {
+                iterator.remove();
+                physicallyHeldKeys.remove(keyCode);
+
+                long lastEvent = lastDownEventNanos.getOrDefault(
+                        keyCode,
+                        mostRecentInheritedActivityNanos
+                );
+                mostRecentInheritedActivityNanos = Math.max(
+                        mostRecentInheritedActivityNanos,
+                        lastEvent
+                );
+                lastDownEventNanos.remove(keyCode);
+                removedAny = true;
+            }
+        }
+
+        if (removedAny && inheritedHeldKeys.isEmpty()) {
+            long elapsedSinceLastKeyActivity = nowNanos - mostRecentInheritedActivityNanos;
+
+            // If the key was released only moments ago, briefly drain a
+            // possibly queued Linux character callback. If the callback was
+            // missed for seconds, do not impose another delay on fresh typing.
+            if (elapsedSinceLastKeyActivity >= 0L
+                    && elapsedSinceLastKeyActivity < RELEASE_DRAIN_NANOS) {
+                startReleaseDrain(nowNanos);
+            } else {
+                releaseDrainActive = false;
+            }
+        }
+    }
+
+    private static void startReleaseDrain(long nowNanos) {
+        releaseDrainUntilNanos = nowNanos + RELEASE_DRAIN_NANOS;
+        releaseDrainActive = true;
     }
 
     /**
@@ -126,8 +181,9 @@ public final class InputTransitionData {
     public static synchronized void onWindowFocusLost() {
         physicallyHeldKeys.clear();
         inheritedHeldKeys.clear();
+        lastDownEventNanos.clear();
         releaseDrainActive = false;
-        hasRecentNonModifierKeyActivity = false;
+        mostRecentInheritedActivityNanos = 0L;
     }
 
     /**
@@ -171,10 +227,10 @@ public final class InputTransitionData {
     static synchronized void resetForTests() {
         physicallyHeldKeys.clear();
         inheritedHeldKeys.clear();
+        lastDownEventNanos.clear();
         screenActive = false;
         releaseDrainActive = false;
         releaseDrainUntilNanos = 0L;
-        hasRecentNonModifierKeyActivity = false;
-        lastNonModifierKeyActivityNanos = 0L;
+        mostRecentInheritedActivityNanos = 0L;
     }
 }
