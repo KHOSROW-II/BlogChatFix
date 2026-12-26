@@ -3,7 +3,7 @@
   "id": "blogchatfix",
   "version": "${version}",
   "name": "BlogChatFix",
-  "description": "Guards the chat input briefly after opening chat to avoid stale key events on Linux.",
+  "description": "Prevents stale Linux keyboard and character input from leaking into newly opened screens.",
   "authors": [
     "VitorBlog",
     "KHOSROW-II"
