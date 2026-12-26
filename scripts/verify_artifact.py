@@ -12,7 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIRED_ENTRIES = {
     "dev/vitorpaulo/chatfix/client/BlogChatFixClient.class",
     "dev/vitorpaulo/chatfix/client/data/ChatDelayData.class",
+    "dev/vitorpaulo/chatfix/client/data/InputTransitionData.class",
     "dev/vitorpaulo/chatfix/client/mixin/ChatScreenMixin.class",
+    "dev/vitorpaulo/chatfix/client/mixin/KeyboardMixin.class",
+    "dev/vitorpaulo/chatfix/client/mixin/MinecraftClientMixin.class",
     "dev/vitorpaulo/chatfix/client/mixin/TextFieldWidgetMixin.class",
     "blogchatfix.client.mixins.json",
     "fabric.mod.json",
@@ -40,8 +43,8 @@ def main() -> int:
     expected_version = properties.get("mod_version")
     expected_minecraft = properties.get("minecraft_version")
 
-    if expected_version != "1.1.1" or expected_minecraft != "1.21.11":
-        fail("gradle.properties does not target the expected BlogChatFix 1.1.1 / Minecraft 1.21.11 build")
+    if expected_version != "1.2.0" or expected_minecraft != "1.21.11":
+        fail("gradle.properties does not target the expected BlogChatFix 1.2.0 / Minecraft 1.21.11 build")
 
     libs_dir = ROOT / "build" / "libs"
     jars = [
@@ -88,8 +91,13 @@ def main() -> int:
             if isinstance(item, dict)
         ),
         "mixin compatibility": mixin_config.get("compatibilityLevel") == "JAVA_21",
-        "tracked chat mixins": mixin_config.get("client")
-        == ["ChatScreenMixin", "TextFieldWidgetMixin"],
+        "all input mixins registered": mixin_config.get("client")
+        == [
+            "ChatScreenMixin",
+            "KeyboardMixin",
+            "MinecraftClientMixin",
+            "TextFieldWidgetMixin",
+        ],
         "no unresolved metadata placeholders": "${" not in serialized_metadata,
     }
 
