@@ -19,13 +19,13 @@ BlogChatFix is a **client-side Fabric mod** for Linux keyboard input issues in M
 BlogChatFix now protects two points in Minecraft's input pipeline:
 
 1. **The original chat-opening issue (MC-122477).** When chat initializes, the mod tracks the actual `ChatScreen.chatField` widget and guards it for **50 milliseconds** against a delayed character callback.
-2. **Keys held while changing screens.** When Minecraft opens any screen, the mod snapshots the keys that were already held during gameplay or in the previous screen. Their subsequent GLFW press/repeat callbacks are prevented from reaching the new screen. Since GLFW character callbacks do not identify their source key, character input is also suppressed while any inherited non-modifier key remains held. A **50 ms drain window** after the final release discards late Linux/X11 character callbacks that were already queued.
+2. **Keys held while changing screens.** When Minecraft opens any screen, the mod snapshots the keys that were already held during gameplay or in the previous screen. Their subsequent GLFW press/repeat callbacks are prevented from reaching the new screen. Since GLFW character callbacks do not identify their source key, character input is also suppressed while any inherited non-modifier key remains held. A **50 ms drain window** after the final release discards late Linux/X11 character callbacks that were already queued. The same drain window is armed when a non-modifier key was released within 50 ms immediately before a screen transition.
 
 The transition guard applies to all Minecraft screens, not just chat: for example, sign and book editors, creative inventory search, server-list search, and other text-entry screens. Fresh typing is accepted after inherited keys are released and the short drain window expires.
 
 Modifier keys (Shift, Control, Alt and Super) are not treated as inherited text-producing keys. Focus loss explicitly clears tracked key state so a key cannot remain stuck in the guard.
 
-The mod does **not** disable Linux desktop key repeat, change GLFW settings, or globally delay normal typing after every screen opens. The original 50 ms chat-field guard remains limited to the chat field; the new transition guard only applies when keys were already held across a screen change.
+The mod does **not** disable Linux desktop key repeat, change GLFW settings, or globally delay normal typing after every screen opens. The original 50 ms chat-field guard remains limited to the chat field; the new transition guard only applies when keys were held, or released immediately before, a screen change.
 
 ## Installation
 
