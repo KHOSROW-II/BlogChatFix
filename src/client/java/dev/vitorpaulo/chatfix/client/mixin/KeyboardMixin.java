@@ -9,7 +9,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(Keyboard.class)
+/**
+ * Runs ahead of other input callbacks so held-key state is captured even when
+ * another compatibility mod cancels the same GLFW event later in the method.
+ */
+@Mixin(value = Keyboard.class, priority = 2000)
 public abstract class KeyboardMixin {
     @Inject(
             method = "onKey(JILnet/minecraft/client/input/KeyInput;)V",
