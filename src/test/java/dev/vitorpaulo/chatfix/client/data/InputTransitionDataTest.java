@@ -45,7 +45,7 @@ class InputTransitionDataTest {
     }
 
     @Test
-    void drainsRecentCharacterCallbacksWhenKeyWasReleasedJustBeforeScreenOpen() {
+    void doesNotInheritKeysThatWereAlreadyReleasedBeforeScreenOpen() {
         long now = 15_000L;
         int keyW = 87;
 
@@ -53,9 +53,7 @@ class InputTransitionDataTest {
         InputTransitionData.onKeyEvent(keyW, RELEASE, now + 1L);
         InputTransitionData.onScreenOpened(now + 2L);
 
-        // A release immediately before opening is represented by the recent
-        // physical-key activity window only when the key was actually held
-        // across the transition. A key already up is not inherited.
+        // A key already released before the screen transition is not inherited.
         assertFalse(InputTransitionData.shouldSuppressCharacterInput(now + 3L));
     }
 
