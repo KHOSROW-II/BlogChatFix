@@ -4,14 +4,15 @@ import dev.vitorpaulo.chatfix.client.data.InputTransitionData;
 import net.minecraft.client.Keyboard;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
+import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Runs ahead of other input callbacks so held-key state is captured even when
- * another compatibility mod cancels the same GLFW event later in the method.
+ * Tracks inherited keys before vanilla dispatches input. The GLFW state poll
+ * repairs missed key-release callbacks so text input cannot remain locked.
  */
 @Mixin(value = Keyboard.class, priority = 900)
 public abstract class KeyboardMixin {
@@ -26,7 +27,9 @@ public abstract class KeyboardMixin {
             KeyInput input,
             CallbackInfo ci
     ) {
-        InputTransitionData.onKeyEvent(input.key(), action, System.nanoTime());
+        long nowNanos = System.nanoTime();
+        InputTransitionData.onKeyEvent(input.key(), action, nowNanos);
+        blogchatfix$reconcilePhysicalKeyState(window, nowNanos);
 
         if (InputTransitionData.shouldSuppressKeyEvent(input.key(), action)) {
             ci.cancel();
@@ -43,8 +46,18 @@ public abstract class KeyboardMixin {
             CharInput input,
             CallbackInfo ci
     ) {
-        if (InputTransitionData.shouldSuppressCharacterInput(System.nanoTime())) {
+        long nowNanos = System.nanoTime();
+        blogchatfix$reconcilePhysicalKeyState(window, nowNanos);
+
+        if (InputTransitionData.shouldSuppressCharacterInput(nowNanos)) {
             ci.cancel();
         }
+    }
+
+    private static void blogchatfix$reconcilePhysicalKeyState(long window, long nowNanos) {
+        InputTransitionData.reconcileInheritedKeys(
+                keyCode -> GLFW.glfwGetKey(window, keyCode) == GLFW.GLFW_PRESS,
+                nowNanos
+        );
     }
 }
