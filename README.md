@@ -4,7 +4,7 @@
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/KHOSROW-II/BlogChatFix/codeql.yml?branch=main&label=CodeQL)](https://github.com/KHOSROW-II/BlogChatFix/actions/workflows/codeql.yml)
 [![Modrinth Downloads](https://img.shields.io/modrinth/dt/blogchatfix?logo=modrinth)](https://modrinth.com/mod/blogchatfix)
 
-BlogChatFix is a small **client-side Fabric mod** for the Linux chat-input issue tracked as [MC-122477](https://bugs.mojang.com/browse/MC-122477). It prevents a stale character event from being inserted into chat immediately after the chat screen opens.
+BlogChatFix is a **client-side Fabric mod** for Linux keyboard input issues in Minecraft, including the chat-input problem tracked as [MC-122477](https://bugs.mojang.com/browse/MC-122477).
 
 ## Compatibility
 
@@ -16,9 +16,16 @@ BlogChatFix is a small **client-side Fabric mod** for the Linux chat-input issue
 
 ## What the fix does
 
-When the chat screen initializes, BlogChatFix tracks its actual `ChatScreen.chatField` widget and guards that widget for **50 milliseconds**. Stale character events are consumed during that short window. The guard is cleared when the chat screen is removed.
+BlogChatFix now protects two points in Minecraft's input pipeline:
 
-The guard is tied to the chat screen's own `TextFieldWidget`, so unrelated search boxes, inventory fields, signs, and other UI text fields are not suppressed. It does not change Linux desktop key-repeat settings.
+1. **The original chat-opening issue (MC-122477).** When chat initializes, the mod tracks the actual `ChatScreen.chatField` widget and guards it for **50 milliseconds** against a delayed character callback.
+2. **Keys held while changing screens.** When Minecraft opens any screen, the mod snapshots the keys that were already held during gameplay or in the previous screen. Their subsequent GLFW press/repeat callbacks are prevented from reaching the new screen. Since GLFW character callbacks do not identify their source key, character input is also suppressed while any inherited non-modifier key remains held. A **50 ms drain window** after the final release discards late Linux/X11 character callbacks that were already queued.
+
+The transition guard applies to all Minecraft screens, not just chat: for example, sign and book editors, creative inventory search, server-list search, and other text-entry screens. Fresh typing is accepted after inherited keys are released and the short drain window expires.
+
+Modifier keys (Shift, Control, Alt and Super) are not treated as inherited text-producing keys. Focus loss explicitly clears tracked key state so a key cannot remain stuck in the guard.
+
+The mod does **not** disable Linux desktop key repeat, change GLFW settings, or globally delay normal typing after every screen opens. The original 50 ms chat-field guard remains limited to the chat field; the new transition guard only applies when keys were already held across a screen change.
 
 ## Installation
 
@@ -35,7 +42,7 @@ Requirements: JDK 21 and network access to Gradle and Fabric Maven.
 ./gradlew clean build
 ```
 
-The remapped client mod JAR is written to `build/libs/`. The Gradle build runs deterministic unit tests for the input-guard timing. GitHub Actions additionally validates the packaged JAR metadata and required classes.
+The remapped client mod JAR is written to `build/libs/`. The Gradle build runs deterministic unit tests for the chat guard and held-key transition state. GitHub Actions additionally validates the packaged JAR metadata and required classes.
 
 ## Automation and security
 
