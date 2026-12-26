@@ -45,6 +45,19 @@ class InputTransitionDataTest {
     }
 
     @Test
+    void drainsRecentCharacterCallbacksWhenKeyWasReleasedJustBeforeScreenOpen() {
+        long now = 15_000L;
+        int keyW = 87;
+
+        InputTransitionData.onKeyEvent(keyW, PRESS, now);
+        InputTransitionData.onKeyEvent(keyW, RELEASE, now + 1L);
+        InputTransitionData.onScreenOpened(now + 2L);
+
+        assertTrue(InputTransitionData.shouldSuppressCharacterInput(now + 3L));
+        assertFalse(InputTransitionData.shouldSuppressCharacterInput(now + DRAIN_NANOS + 3L));
+    }
+
+    @Test
     void waitsForEveryInheritedKeyToBeReleased() {
         long now = 20_000L;
         int keyW = 87;
