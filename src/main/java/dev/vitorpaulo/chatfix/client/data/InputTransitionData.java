@@ -80,6 +80,10 @@ public final class InputTransitionData {
      * was already down belongs to gameplay/the previous screen and must not
      * be replayed as UI input.
      */
+    public static synchronized void onScreenOpened() {
+        onScreenOpened(System.nanoTime());
+    }
+
     public static synchronized void onScreenOpened(long nowNanos) {
         screenActive = true;
         inheritedHeldKeys.clear();
